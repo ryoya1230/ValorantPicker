@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VALORANT ランダムピッカー</title>
+<style>
+  :root {
+    --bg: #0f1923;
+    --card: #1f2731;
+    --card-2: #2a3441;
+    --accent: #ff4655;
+    --accent-2: #ff8a93;
+    --text: #ece8e1;
+    --text-dim: #7c8590;
+    --border: #3a4451;
+    --duelist: #ff6b6b;
+    --initiator: #ffd45e;
+    --controller: #8aaaff;
+    --sentinel: #5dd39e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    min-height: 100vh;
+  }
+  h1 {
+    margin: 0 0 4px;
+    text-align: center;
+    letter-spacing: 0.08em;
+    font-size: 22px;
+    font-weight: 800;
+  }
+  h1 .accent { color: var(--accent); }
+  .sub {
+    text-align: center;
+    color: var(--text-dim);
+    margin: 0 0 24px;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .slot {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .slot-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .slot-title {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    font-weight: 600;
+  }
+  .lock-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: color 0.15s, background 0.15s, border-color 0.15s;
+  }
+  .lock-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .lock-btn.locked {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .lock-btn.locked:hover { background: var(--accent-2); border-color: var(--accent-2); }
+  .slot.locked-slot {
+    border-color: var(--accent);
+  }
+  .slot-name {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px dashed var(--border);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 4px 2px;
+    margin-top: -4px;
+  }
+  .slot-name::placeholder { color: var(--text-dim); font-weight: 400; }
+  .slot-name:focus {
+    outline: none;
+    border-bottom-color: var(--accent);
+  }
+  .modes {
+    display: flex;
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .modes button {
+    flex: 1;
+    background: transparent;
+    color: var(--text-dim);
+    border: 0;
+    padding: 6px 2px;
+    font-size: 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s, color 0.15s;
+  }
+  .modes button:hover { color: var(--text); }
+  .modes button.active {
+    background: var(--accent);
+    color: white;
+  }
+  select {
+    width: 100%;
+    padding: 8px;
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  select:focus { outline: 1px solid var(--accent); }
+  .result {
+    background: var(--card-2);
+    border-radius: 6px;
+    padding: 16px 8px;
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    margin-top: auto;
+    border-top: 3px solid var(--border);
+    min-height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .result.has-result {
+    border-top-color: var(--accent);
+    animation: pop 0.35s ease-out;
+  }
+  @keyframes pop {
+    0%   { transform: scale(0.9); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .result-role {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-weight: normal;
+    letter-spacing: 0.15em;
+  }
+  .result-empty {
+    color: var(--text-dim);
+    font-size: 14px;
+    font-weight: normal;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .pos-mode {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 14px;
+    margin-bottom: 24px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  .pos-mode .pos-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+  .pos-mode label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: color 0.15s, background 0.15s;
+  }
+  .pos-mode label:hover { color: var(--text); background: var(--card); }
+  .pos-mode input { accent-color: var(--accent); cursor: pointer; margin: 0; }
+  .pos-mode label:has(input:checked) { color: var(--text); }
+  .actions button {
+    padding: 12px 32px;
+    border: 0;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn-pick {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-pick:hover { background: var(--accent-2); }
+  .btn-pick:active { transform: translateY(1px); }
+  .btn-reset {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border) !important;
+  }
+  .btn-reset:hover { color: var(--text); border-color: var(--text-dim) !important; }
+  .error {
+    background: rgba(255,70,85,0.12);
+    border: 1px solid var(--accent);
+    color: var(--accent-2);
+    padding: 10px 14px;
+    border-radius: 6px;
+    text-align: center;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+  details {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0;
+  }
+  summary {
+    padding: 12px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-dim);
+    user-select: none;
+  }
+  summary:hover { color: var(--text); }
+  .pool {
+    padding: 0 16px 16px;
+  }
+  .pool-role {
+    margin-top: 12px;
+  }
+  .pool-role-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+  }
+  .pool-role-header .role-toggle {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 3px 10px;
+    font-size: 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: 0;
+  }
+  .pool-role-header .role-toggle:hover { color: var(--text); border-color: var(--text-dim); }
+  .pool-agents {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 4px;
+    padding: 8px 0;
+  }
+  .pool-agents label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--bg);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .pool-agents label:hover { background: var(--card-2); }
+  .pool-agents input { margin: 0; cursor: pointer; accent-color: var(--accent); }
+  .pool-agents label.disabled { opacity: 0.35; }
+
+  .role-デュエリスト   { color: var(--duelist); }
+  .role-イニシエーター { color: var(--initiator); }
+  .role-コントローラー { color: var(--controller); }
+  .role-センチネル     { color: var(--sentinel); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>VALORANT <span class="accent">RANDOM PICKER</span></h1>
+  <p class="sub">フルパ5人分のキャラをランダムピック</p>
+
+  <div id="error" class="error" style="display:none"></div>
+
+  <div id="slots" class="slots"></div>
+
+  <div class="actions">
+    <button class="btn-pick" id="pick">ピック！</button>
+    <button class="btn-reset" id="reset">リセット</button>
+  </div>
+
+  <div class="pos-mode" id="posMode">
+    <span class="pos-label">プレイヤー位置:</span>
+    <label><input type="radio" name="posmode" value="fixed">完全固定</label>
+    <label><input type="radio" name="posmode" value="hybrid">指定したものは固定 / 残りシャッフル</label>
+    <label><input type="radio" name="posmode" value="shuffle">全員シャッフル</label>
+  </div>
+
+  <details>
+    <summary>⚙ 使用キャラを設定（除外したいキャラのチェックを外す）</summary>
+    <div class="pool" id="pool"></div>
+  </details>
+</div>
+
+<script>
+const AGENTS = [
+  { name: 'ジェット',       role: 'デュエリスト' },
+  { name: 'フェニックス',   role: 'デュエリスト' },
+  { name: 'レイナ',         role: 'デュエリスト' },
+  { name: 'レイズ',         role: 'デュエリスト' },
+  { name: 'ヨル',           role: 'デュエリスト' },
+  { name: 'ネオン',         role: 'デュエリスト' },
+  { name: 'アイソ',         role: 'デュエリスト' },
+  { name: 'ウェイレイ',     role: 'デュエリスト' },
+  { name: 'ソーヴァ',       role: 'イニシエーター' },
+  { name: 'ブリーチ',       role: 'イニシエーター' },
+  { name: 'スカイ',         role: 'イニシエーター' },
+  { name: 'KAY/O',          role: 'イニシエーター' },
+  { name: 'フェイド',       role: 'イニシエーター' },
+  { name: 'ゲッコー',       role: 'イニシエーター' },
+  { name: 'テホ',           role: 'イニシエーター' },
+  { name: 'ブリムストーン', role: 'コントローラー' },
+  { name: 'オーメン',       role: 'コントローラー' },
+  { name: 'ヴァイパー',     role: 'コントローラー' },
+  { name: 'アストラ',       role: 'コントローラー' },
+  { name: 'ハーバー',       role: 'コントローラー' },
+  { name: 'クローヴ',       role: 'コントローラー' },
+  { name: 'ミクス',         role: 'コントローラー' },
+  { name: 'キルジョイ',     role: 'センチネル' },
+  { name: 'サイファー',     role: 'センチネル' },
+  { name: 'セージ',         role: 'センチネル' },
+  { name: 'チェンバー',     role: 'センチネル' },
+  { name: 'デッドロック',   role: 'センチネル' },
+  { name: 'ヴァイス',       role: 'センチネル' },
+];
+
+const ROLES = ['デュエリスト', 'イニシエーター', 'コントローラー', 'センチネル'];
+const NUM_SLOTS = 5;
+const STORAGE_KEY = 'valo-picker-v1';
+
+let slots = Array.from({ length: NUM_SLOTS }, () => ({
+  name: '',
+  mode: 'random',
+  role: 'デュエリスト',
+  agent: AGENTS[0].name,
+  lock: false,
+  result: null,
+}));
+let enabled = new Set(AGENTS.map(a => a.name));
+let pickPositionMode = 'fixed'; // 'fixed' | 'hybrid' | 'shuffle'
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (Array.isArray(data.slots) && data.slots.length === NUM_SLOTS) {
+      slots = data.slots.map(s => ({
+        name: typeof s.name === 'string' ? s.name : '',
+        mode: ['random','role','fixed'].includes(s.mode) ? s.mode : 'random',
+        role: ROLES.includes(s.role) ? s.role : 'デュエリスト',
+        agent: AGENTS.some(a => a.name === s.agent) ? s.agent : AGENTS[0].name,
+        lock: s.lock === true,
+        result: null,
+      }));
+    }
+    if (Array.isArray(data.disabled)) {
+      // 除外リスト方式: 保存時点に存在しなかった新キャラは自動的に有効になる
+      const dis = new Set(data.disabled);
+      enabled = new Set(AGENTS.map(a => a.name).filter(n => !dis.has(n)));
+    }
+    // 旧形式 (data.enabled) は無視: 新キャラ追加時に除外設定をリセットして全キャラを有効化
+    if (['fixed','hybrid','shuffle'].includes(data.pickPositionMode)) {
+      pickPositionMode = data.pickPositionMode;
+    } else if (typeof data.shufflePositions === 'boolean') {
+      // 旧形式マイグレーション
+      pickPositionMode = data.shufflePositions ? 'shuffle' : 'fixed';
+    }
+  } catch {}
+}
+
+function save() {
+  const data = {
+    slots: slots.map(({ result, ...rest }) => rest),
+    disabled: AGENTS.map(a => a.name).filter(n => !enabled.has(n)),
+    pickPositionMode,
+  };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+}
+
+function getAgent(name) {
+  return AGENTS.find(a => a.name === name);
+}
+
+function showError(msg) {
+  const el = document.getElementById('error');
+  if (msg) {
+    el.textContent = msg;
+    el.style.display = 'block';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function renderSlots() {
+  const container = document.getElementById('slots');
+  container.innerHTML = '';
+  slots.forEach((slot, i) => {
+    const card = document.createElement('div');
+    card.className = 'slot';
+    const isLockable = slot.mode !== 'random';
+    if (isLockable && slot.lock) card.classList.add('locked-slot');
+
+    const header = document.createElement('div');
+    header.className = 'slot-header';
+    const title = document.createElement('div');
+    title.className = 'slot-title';
+    title.textContent = `PLAYER ${i + 1}`;
+    header.appendChild(title);
+
+    if (isLockable) {
+      const lockBtn = document.createElement('button');
+      lockBtn.type = 'button';
+      lockBtn.className = 'lock-btn' + (slot.lock ? ' locked' : '');
+      lockBtn.textContent = slot.lock ? '🔒 ロック中' : '🔓 ロック';
+      lockBtn.title = 'ONにすると「全員シャッフル」モードでもこのプレイヤーは指定したものを引きます';
+      lockBtn.onclick = () => {
+        slot.lock = !slot.lock;
+        save();
+        renderSlots();
+      };
+      header.appendChild(lockBtn);
+    }
+    card.appendChild(header);
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'slot-name';
+    nameInput.placeholder = `名前を入力`;
+    nameInput.value = slot.name;
+    nameInput.maxLength = 20;
+    nameInput.oninput = () => {
+      slot.name = nameInput.value;
+      save();
+    };
+    card.appendChild(nameInput);
+
+    const modes = document.createElement('div');
+    modes.className = 'modes';
+    [
+      ['random', '完全ﾗﾝﾀﾞﾑ'],
+      ['role',   'ロール指定'],
+      ['fixed',  'キャラ固定'],
+    ].forEach(([key, label]) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (slot.mode === key) b.classList.add('active');
+      b.onclick = () => {
+        slot.mode = key;
+        slot.result = null;
+        save();
+        renderSlots();
+      };
+      modes.appendChild(b);
+    });
+    card.appendChild(modes);
+
+    if (slot.mode === 'role') {
+      const sel = document.createElement('select');
+      ROLES.forEach(r => {
+        const o = document.createElement('option');
+        o.value = r;
+        o.textContent = r;
+        if (slot.role === r) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.onchange = () => {
+        slot.role = sel.value;
+        slot.result = null;
+        save();
+        renderSlots();
+      };
+      card.appendChild(sel);
+    } else if (slot.mode === 'fixed') {
+      const sel = document.createElement('select');
+      ROLES.forEach(role => {
+        const group = document.createElement('optgroup');
+        group.label = role;
+        AGENTS.filter(a => a.role === role).forEach(a => {
+          const o = document.createElement('option');
+          o.value = a.name;
+          o.textContent = a.name;
+          if (slot.agent === a.name) o.selected = true;
+          group.appendChild(o);
+        });
+        sel.appendChild(group);
+      });
+      sel.onchange = () => {
+        slot.agent = sel.value;
+        slot.result = null;
+        save();
+        renderSlots();
+      };
+      card.appendChild(sel);
+    }
+
+    const result = document.createElement('div');
+    result.className = 'result';
+    if (slot.result) {
+      result.classList.add('has-result');
+      const ag = getAgent(slot.result);
+      const name = document.createElement('div');
+      name.textContent = slot.result;
+      const role = document.createElement('div');
+      role.className = `result-role role-${ag.role}`;
+      role.textContent = ag.role;
+      result.appendChild(name);
+      result.appendChild(role);
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'result-empty';
+      empty.textContent = '—';
+      result.appendChild(empty);
+    }
+    card.appendChild(result);
+
+    container.appendChild(card);
+  });
+}
+
+function renderPool() {
+  const pool = document.getElementById('pool');
+  pool.innerHTML = '';
+  ROLES.forEach(role => {
+    const sec = document.createElement('div');
+    sec.className = 'pool-role';
+
+    const header = document.createElement('div');
+    header.className = 'pool-role-header';
+    const label = document.createElement('span');
+    label.className = `role-${role}`;
+    label.textContent = role;
+    const toggle = document.createElement('button');
+    toggle.className = 'role-toggle';
+    const roleAgents = AGENTS.filter(a => a.role === role);
+    const allOn = roleAgents.every(a => enabled.has(a.name));
+    toggle.textContent = allOn ? '全解除' : '全選択';
+    toggle.onclick = () => {
+      if (allOn) roleAgents.forEach(a => enabled.delete(a.name));
+      else roleAgents.forEach(a => enabled.add(a.name));
+      save();
+      renderPool();
+    };
+    header.appendChild(label);
+    header.appendChild(toggle);
+    sec.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'pool-agents';
+    roleAgents.forEach(a => {
+      const lbl = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = enabled.has(a.name);
+      cb.onchange = () => {
+        if (cb.checked) enabled.add(a.name);
+        else enabled.delete(a.name);
+        save();
+        renderPool();
+      };
+      if (!cb.checked) lbl.classList.add('disabled');
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(a.name));
+      grid.appendChild(lbl);
+    });
+    sec.appendChild(grid);
+    pool.appendChild(sec);
+  });
+}
+
+function pick() {
+  showError(null);
+
+  // 1. 固定スロットの重複チェック
+  const fixedNames = slots
+    .map((s, i) => ({ s, i }))
+    .filter(x => x.s.mode === 'fixed');
+  const seen = new Map();
+  for (const { s, i } of fixedNames) {
+    if (seen.has(s.agent)) {
+      showError(`「${s.agent}」が複数のスロットで固定されています（PLAYER ${seen.get(s.agent) + 1} と PLAYER ${i + 1}）。`);
+      return;
+    }
+    seen.set(s.agent, i);
+  }
+
+  // 2. 使用可能プール
+  const pool = AGENTS.filter(a => enabled.has(a.name));
+
+  // 2a. プリフライト: 非固定スロット数と利用可能プール数を照合
+  //     固定はプールを消費しないので、必要なプール数 = 非固定スロット数
+  const nonFixedCount = slots.filter(s => s.mode !== 'fixed').length;
+  // 固定キャラ自身がプール内にいる場合は二重カウントを避けるため除外
+  const fixedAgents = new Set(slots.filter(s => s.mode === 'fixed').map(s => s.agent));
+  const usablePool = pool.filter(a => !fixedAgents.has(a.name));
+  if (usablePool.length < nonFixedCount) {
+    showError(`使用可能キャラが${usablePool.length}人しかいません（残り${nonFixedCount}スロットに必要）。除外設定を見直してください。`);
+    return;
+  }
+
+  // 2b. プリフライト: 各ロールについて、ロール指定スロット数とそのロールの利用可能数を照合
+  for (const role of ROLES) {
+    const roleSlots = slots.filter(s => s.mode === 'role' && s.role === role).length;
+    if (roleSlots === 0) continue;
+    const roleAvail = usablePool.filter(a => a.role === role).length;
+    if (roleAvail < roleSlots) {
+      showError(`「${role}」のスロットが${roleSlots}個ありますが、使用可能な${role}が${roleAvail}人しかいません。`);
+      return;
+    }
+  }
+
+  // 3. 解決順: fixed → role → random
+  const used = new Set();
+  const results = new Array(NUM_SLOTS).fill(null);
+
+  // fixed first（固定はプールの除外設定を無視）
+  slots.forEach((s, i) => {
+    if (s.mode === 'fixed') {
+      results[i] = s.agent;
+      used.add(s.agent);
+    }
+  });
+
+  // role-restricted next
+  for (let i = 0; i < NUM_SLOTS; i++) {
+    const s = slots[i];
+    if (s.mode !== 'role') continue;
+    const candidates = pool.filter(a => a.role === s.role && !used.has(a.name));
+    if (candidates.length === 0) {
+      showError(`PLAYER ${i + 1}: 「${s.role}」で使用可能なキャラが残っていません。除外設定や他スロットの固定を見直してください。`);
+      return;
+    }
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    results[i] = picked.name;
+    used.add(picked.name);
+  }
+
+  // fully random last
+  for (let i = 0; i < NUM_SLOTS; i++) {
+    const s = slots[i];
+    if (s.mode !== 'random') continue;
+    const candidates = pool.filter(a => !used.has(a.name));
+    if (candidates.length === 0) {
+      showError(`PLAYER ${i + 1}: 使用可能キャラが残っていません。除外を減らしてください。`);
+      return;
+    }
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    results[i] = picked.name;
+    used.add(picked.name);
+  }
+
+  // プレイヤー位置のシャッフル処理
+  const shuffleAt = (indices) => {
+    const vals = indices.map(i => results[i]);
+    for (let i = vals.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [vals[i], vals[j]] = [vals[j], vals[i]];
+    }
+    indices.forEach((idx, k) => { results[idx] = vals[k]; });
+  };
+  if (pickPositionMode === 'shuffle') {
+    // ロック中のスロット（mode≠'random' && lock=true）は位置を固定し、それ以外をシャッフル
+    const unlocked = slots.map((s, i) => (s.mode !== 'random' && s.lock) ? -1 : i).filter(i => i >= 0);
+    if (unlocked.length > 1) shuffleAt(unlocked);
+  } else if (pickPositionMode === 'hybrid') {
+    // 完全ランダム指定スロット同士でのみシャッフル（ロール指定/キャラ固定は本人で固定）
+    const randomIndices = slots.map((s, i) => s.mode === 'random' ? i : -1).filter(i => i >= 0);
+    if (randomIndices.length > 1) shuffleAt(randomIndices);
+  }
+  // 'fixed' は何もしない
+
+  slots.forEach((s, i) => { s.result = results[i]; });
+  renderSlots();
+}
+
+function reset() {
+  slots.forEach(s => { s.result = null; });
+  showError(null);
+  renderSlots();
+}
+
+document.getElementById('pick').onclick = pick;
+document.getElementById('reset').onclick = reset;
+const posModeEl = document.getElementById('posMode');
+posModeEl.addEventListener('change', (e) => {
+  if (e.target.name === 'posmode') {
+    pickPositionMode = e.target.value;
+    save();
+  }
+});
+
+load();
+const checkedRadio = posModeEl.querySelector(`input[value="${pickPositionMode}"]`);
+if (checkedRadio) checkedRadio.checked = true;
+renderSlots();
+renderPool();
+</script>
+</body>
+</html>
